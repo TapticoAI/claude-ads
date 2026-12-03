@@ -12,15 +12,27 @@ updates:
       - dependencies
 
   # One grouped pull request per month for minor and patch action updates.
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      # Majors arrive together as one PR.
+      major:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    # All GitHub Actions bumps, majors included, arrive as one PR so they never conflict on the same workflow file.
     groups:
       actions-minor-patch:
         patterns:
           - '*'
         update-types:
+          - "major"
           - minor
           - patch
     open-pull-requests-limit: 0
