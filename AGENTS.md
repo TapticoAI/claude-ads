@@ -50,3 +50,48 @@ rules for agent runtimes that support `AGENTS.md`.
 Use the same objective, scope, exclusions, evidence policy, privacy class,
 mutation authority, output contract, verification steps, and recovery hints
 across Claude, Codex, Gemini, and other Agent Skills-compatible runtimes.
+
+## Claude Ads Repository Instructions
+
+
+
+`AGENTS.md` is the canonical portable repository contract. `ads/SKILL.md` is
+the product entrypoint. Load focused skills and references only when the task
+routes to them.
+
+## Architecture
+
+- `ads/`: primary `/ads` orchestration skill and shared references.
+- `skills/`: focused platform and workflow skills.
+- `agents/`: bounded workers that return results to the conductor.
+- `claude_ads_core/`: deterministic schemas, normalization, scoring, reporting,
+  and adapter contracts.
+- `control-plane/`: product boundaries, evidence and capability manifests,
+  safety policy, maturity, ecosystem decisions, and release gates.
+- `tests/` and `evals/`: deterministic and model-facing verification.
+
+## Development
+
+- Keep skill entrypoints concise and use progressive disclosure.
+- Keep platform facts and volatile guidance in dated references, not permanent
+  root instructions.
+- Python tools expose a CLI, structured output, and tests proportional to risk.
+- Agents return schema-valid results; the conductor owns final artifacts.
+- Use manifest-derived counts and capability status instead of hand-maintained
+  claims.
+
+## Verification
+
+Run the focused tests for the changed surface, then the complete local suite.
+Release claims additionally require every gate in
+`control-plane/RELEASE_REQUIREMENTS.md` and required remote CI.
+
+## Security and external communications
+
+- Keep credentials and production client data out of source, logs, screenshots, and PR evidence. Honor repository security, access, and isolation rules.
+- Nick must directly approve spending, paid seats, client sends, public social posts, and access to production client data or secrets. Get explicit approval of the exact client-facing text. Keep internal codes, agent names, and status labels out of external copy.
+- Follow the [Two-Gate Build SOP](https://github.com/TapticoAI/taptico-sops/blob/main/docs/BUILD-SOP.md) for exact-head QA and the authorized release owner's steps.
+
+## Reference
+
+Read [NOTES.md](NOTES.md) for detailed repository guidance when it applies.
