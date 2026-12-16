@@ -95,3 +95,9 @@ Release claims additionally require every gate in
 ## Reference
 
 Read [NOTES.md](NOTES.md) for detailed repository guidance when it applies.
+
+## First principles (Nick, 2026-12-16)
+
+Reason from first principles on any hard, stuck, costly or irreversible problem: state the goal without a solution, separate verified facts from assumptions, ask why until you reach a cause you can change, check the minimum version, build from facts, then test the riskiest assumption cheaply before committing. Copy known patterns for routine work. Full standard: taptico-sops.
+
+Full text: TapticoAI/taptico-sops `docs/fleet-sops/first-principles-thinking.md`.
