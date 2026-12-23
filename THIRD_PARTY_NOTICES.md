@@ -23,7 +23,7 @@ owners and are not relicensed by this repository.
 
 Dependencies are installed from their publishers and retain their own licenses:
 
-The dependency set resolved on 2026-10-07 selects Pillow 12.3.0, urllib3 2.8.0, and WeasyPrint 70.0. The dependency inventory binds the publisher source URLs, selected-wheel SHA-256 hashes, and embedded license/notice documents for these versions.
+The dependency set resolved on 2026-10-07 selects urllib3 2.8.0 and WeasyPrint 70.0; Pillow moved to 13.0.0 on 2026-12-22 for security fixes. The dependency inventory binds the publisher source URLs, selected-wheel SHA-256 hashes, and embedded license/notice documents for these versions.
 
 - Requests: Apache-2.0.
 - urllib3: MIT.
