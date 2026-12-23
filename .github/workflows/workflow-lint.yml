@@ -1,0 +1,109 @@
+name: Workflow lint
+
+# Fails when a workflow in this repo runs on a GitHub-hosted runner (ubuntu-*, windows-*,
+# macos-*), which spends the org's Actions minutes. Private-repo CI runs on the self-hosted
+# tai-build-02 runners (Nick's 2026-11-22 plan). The Nov 22 move missed pr-body-lint and
+# report-robot-ci; this check stops the next one (CI minutes, Dec 14 2026).
+#
+# Opt out one job with a reason and a monthly minute estimate, on its runs-on line or the
+# line above it:
+#   runs-on: ubuntu-latest  # hosted-ok: <reason>; est-min-month: <N>
+# A hosted-ok line without est-min-month fails. An expression (runs-on: ${{ matrix.os }})
+# fails when the file names a hosted label anywhere.
+#
+# Template: the same file works in any repo; copy it as is. If this repo cannot use the
+# tai-build-02 runner group, run this job on ubuntu-latest with the hosted-ok line above
+# and keep the paths filter so it only runs when workflow files change.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels that PR's older run. Main runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  hosted-runner-guard:
+    name: No GitHub-hosted runners
+    runs-on: ubuntu-latest  # hosted-ok: guard only runs on workflow-file changes; est-min-month: 2
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check runs-on in every workflow
+        run: |
+          /usr/bin/python3 - <<'PY'
+          import glob, re, sys
+          HOSTED = re.compile(r"\b(?:ubuntu|windows|macos)-[A-Za-z0-9][A-Za-z0-9.\-]*")
+          KEY = re.compile(r"""^(\s*)(?:-\s+)?['"]?runs-on['"]?\s*:(.*)$""")
+          OPT = re.compile(r"#\s*hosted-ok:\s*\S")
+          EST = re.compile(r"#\s*hosted-ok:\s*\S.*;\s*est-min-month:\s*\d+\s*$")
+          def code(line):
+              # Drop a trailing YAML comment (a # at line start or after whitespace).
+              return re.split(r"(?:^|\s)#", line, maxsplit=1)[0]
+          def opt_line(line, prev):
+              if OPT.search(line):
+                  return line
+              if prev is not None and OPT.search(prev):
+                  return prev
+              return None
+          bad = []
+          missing = []
+          files = sorted(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
+          for path in files:
+              lines = open(path, encoding="utf-8").read().splitlines()
+              body = "\n".join(code(l) for l in lines)
+              for i, line in enumerate(lines):
+                  if line.lstrip().startswith("#"):
+                      continue
+                  m = KEY.match(line)
+                  if not m:
+                      continue
+                  indent = len(m.group(1))
+                  value = [code(m.group(2))]
+                  j = i + 1
+                  while j < len(lines):
+                      nxt = lines[j]
+                      if nxt.strip() == "" or nxt.lstrip().startswith("#"):
+                          j += 1
+                          continue
+                      if len(nxt) - len(nxt.lstrip()) <= indent:
+                          break
+                      value.append(code(nxt))
+                      j += 1
+                  text = " ".join(value)
+                  hit = HOSTED.search(text)
+                  if not hit and ("$" + "{{") in text and HOSTED.search(body):
+                      hit = HOSTED.search(body)
+                  if not hit:
+                      continue
+                  opted = opt_line(line, lines[i - 1] if i else None)
+                  if opted and EST.search(opted):
+                      print(f"{path}:{i + 1}: allowed ({hit.group(0)}): {line.strip()}")
+                      continue
+                  if opted:
+                      missing.append(f"{path}:{i + 1}: {line.strip()}")
+                      continue
+                  bad.append(f"{path}:{i + 1}: {line.strip()}")
+          if missing:
+              print("hosted-ok is missing a monthly minute estimate.")
+              print("Every hosted-ok opt-out must use: # hosted-ok: <reason>; est-min-month: <N>")
+              print("\n".join(missing))
+          if bad:
+              print("Workflow uses a GitHub-hosted runner (spends Actions minutes):")
+              print("\n".join(bad))
+              print('Use runs-on: [self-hosted, tai-build-02], or add "# hosted-ok: <reason>; est-min-month: <N>" on the runs-on line or the line above it.')
+          if missing or bad:
+              sys.exit(1)
+          print(f"OK: {len(files)} workflow files, no GitHub-hosted runner without a hosted-ok reason and est-min-month.")
+          PY
