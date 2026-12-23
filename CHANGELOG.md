@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+* Upgrade Pillow from 12.3.0 to 13.0.0 for GHSA-v9pv-5gc8-w2m6,
+  GHSA-w889-685w-c8fh and GHSA-332p-7hrc-92wf (Dependabot alerts 4, 9 and 12).
+  The runtime lock, the eight runtime target evidence files, the dependency
+  inventory, the bundled Pillow license documents and the verifier trust anchors
+  are regenerated from the publisher wheels, with the same wheel tags as before.
+  Native target CI must still confirm each platform.
+
 ## [2.1.0] - 2026-10-16
 
 ### Added
