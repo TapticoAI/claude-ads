@@ -20,7 +20,7 @@ concurrency:
 jobs:
   analyze:
     name: CodeQL (Python)
-    runs-on: ubuntu-latest  # hosted-ok: existing hosted job; workflow file is not registered so it billed 0 minutes in the last 30 days; est-min-month: 0
+    runs-on: ubuntu-latest  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     timeout-minutes: 30
 
     steps:
