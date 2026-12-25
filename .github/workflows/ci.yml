@@ -22,7 +22,7 @@ concurrency:
 jobs:
   ecosystem-live:
     name: Live ecosystem reconciliation
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     timeout-minutes: 10
 
     steps:
@@ -52,7 +52,7 @@ jobs:
 
   repository-audit:
     name: Repository audit
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     timeout-minutes: 10
 
     steps:
@@ -79,7 +79,7 @@ jobs:
 
   core-tests:
     name: Core tests (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -106,7 +106,7 @@ jobs:
 
   full-tests:
     name: Full test suite
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     timeout-minutes: 20
 
     steps:
@@ -143,7 +143,7 @@ jobs:
 
   installer-matrix:
     name: Installer tests (${{ matrix.os }}, Python ${{ matrix.python-version }}, shard ${{ matrix.shard-index }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     # Intel macOS shards take 20 to 23 minutes, so 25 left no headroom.
     timeout-minutes: 40
     strategy:
@@ -189,7 +189,7 @@ jobs:
 
   managed-install-matrix:
     name: Managed install (${{ matrix.os }}, Python ${{ matrix.python-version }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -318,7 +318,7 @@ jobs:
 
   linux-floor:
     name: Linux glibc 2.28 floor (${{ matrix.python-tag }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     timeout-minutes: 20
     container:
       # Official PyPA manylinux_2_28_x86_64, tag 2026.10.03-1.
@@ -402,7 +402,7 @@ jobs:
 
   package-smoke:
     name: Reproducible package smoke test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     timeout-minutes: 10
     needs: [ecosystem-live, repository-audit, core-tests, full-tests, installer-matrix, managed-install-matrix, linux-floor]
 
@@ -433,7 +433,7 @@ jobs:
     name: validate
     if: always()
     needs: [ecosystem-live, repository-audit, core-tests, full-tests, installer-matrix, managed-install-matrix, linux-floor, package-smoke]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     timeout-minutes: 5
 
     steps:

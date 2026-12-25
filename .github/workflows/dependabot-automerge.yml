@@ -7,7 +7,7 @@ permissions: {}
 jobs:
   review:
     if: github.actor == 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # hosted-ok: existing hosted job; public repository so GitHub-hosted minutes are free (verified private=false via repo_get 2026-12-24); est-min-month: 0
     timeout-minutes: 10
     permissions:
       contents: read

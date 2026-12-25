@@ -1,0 +1,93 @@
+name: Workflow lint
+
+# Fails when a workflow job runs on a GitHub-hosted runner (ubuntu-*, windows-*, macos-*)
+# or on an unresolved runner expression, which can spend the org's Actions minutes. Private-repo
+# CI runs on the self-hosted tai-build-02 runners (Nick's 2026-11-22 plan). The Nov 22 move missed
+# pr-body-lint and report-robot-ci; this check stops the next one (CI minutes, Dec 14 2026).
+#
+# The check parses each workflow's jobs and their runs-on values (see
+# .github/scripts/workflow_lint.py); text inside shell scripts or comments never counts.
+# Opt out one job with a reason and a monthly minute estimate, on its runs-on line or the
+# line above it:
+#   runs-on: ubuntu-latest  # hosted-ok: <reason>; est-min-month: <N>
+# A hosted-ok line without est-min-month fails.
+#
+# Template: copy this file and the two files in .github/scripts/ as they are.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - '.github/scripts/workflow_lint.py'
+      - '.github/scripts/test_workflow_lint.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - '.github/scripts/workflow_lint.py'
+      - '.github/scripts/test_workflow_lint.py'
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels that PR's older run. Main runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  hosted-runner-guard:
+    name: No GitHub-hosted runners
+    # Same-repository pull requests and pushes run on the self-hosted runner. Fork pull requests
+    # run in hosted-runner-guard-fork below, never here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, tai-build-02]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      # Job-local venv: the self-hosted runner keeps its tool cache between jobs.
+      - name: Install the YAML parser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/guard-venv"
+          "$RUNNER_TEMP/guard-venv/bin/pip" install --quiet 'pyyaml==6.0.2'
+      - name: Guard tests
+        run: '"$RUNNER_TEMP/guard-venv/bin/python" -m unittest discover -s .github/scripts -p "test_workflow_lint.py"'
+      - name: Check runs-on in every workflow
+        run: '"$RUNNER_TEMP/guard-venv/bin/python" .github/scripts/workflow_lint.py'
+
+  # Fork pull requests are validated here, never on the self-hosted runner: GitHub's own
+  # ephemeral hosted VM, read-only token, no secrets. The guard that judges a fork's workflows
+  # is the BASE branch's copy (trusted/), never the fork's own scripts, so a fork cannot edit
+  # the guard to approve itself. The fork's tree (candidate/) is only read as data.
+  hosted-runner-guard-fork:
+    name: No GitHub-hosted runners (fork PR)
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    # hosted-ok: isolated runner for fork pull requests only, about 1 minute per fork PR; est-min-month: 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the trusted guard (base revision)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+      - name: Check out the fork's proposed tree as data
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          path: candidate
+          persist-credentials: false
+      - name: Install the YAML parser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/guard-venv"
+          "$RUNNER_TEMP/guard-venv/bin/pip" install --quiet 'pyyaml==6.0.2'
+      - name: Trusted guard tests
+        run: '"$RUNNER_TEMP/guard-venv/bin/python" -m unittest discover -s trusted/.github/scripts -p "test_workflow_lint.py"'
+      - name: Check runs-on in the fork's workflows with the trusted guard
+        working-directory: candidate
+        run: |
+          test -f "$GITHUB_WORKSPACE/trusted/.github/scripts/workflow_lint.py" || { echo "base branch has no guard to judge this fork with"; exit 1; }
+          "$RUNNER_TEMP/guard-venv/bin/python" "$GITHUB_WORKSPACE/trusted/.github/scripts/workflow_lint.py"
