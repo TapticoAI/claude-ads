@@ -57,7 +57,9 @@ jobs:
         run: '"$RUNNER_TEMP/guard-venv/bin/python" .github/scripts/workflow_lint.py'
 
   # Fork pull requests are validated here, never on the self-hosted runner: GitHub's own
-  # ephemeral hosted VM, read-only token, no secrets, so fork-provided guard code is isolated.
+  # ephemeral hosted VM, read-only token, no secrets. The guard that judges a fork's workflows
+  # is the BASE branch's copy (trusted/), never the fork's own scripts, so a fork cannot edit
+  # the guard to approve itself. The fork's tree (candidate/) is only read as data.
   hosted-runner-guard-fork:
     name: No GitHub-hosted runners (fork PR)
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
@@ -65,14 +67,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check out the trusted guard (base revision)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+      - name: Check out the fork's proposed tree as data
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          path: candidate
           persist-credentials: false
       - name: Install the YAML parser
         run: |
           python3 -m venv "$RUNNER_TEMP/guard-venv"
           "$RUNNER_TEMP/guard-venv/bin/pip" install --quiet 'pyyaml==6.0.2'
-      - name: Guard tests
-        run: '"$RUNNER_TEMP/guard-venv/bin/python" -m unittest discover -s .github/scripts -p "test_workflow_lint.py"'
-      - name: Check runs-on in every workflow
-        run: '"$RUNNER_TEMP/guard-venv/bin/python" .github/scripts/workflow_lint.py'
+      - name: Trusted guard tests
+        run: '"$RUNNER_TEMP/guard-venv/bin/python" -m unittest discover -s trusted/.github/scripts -p "test_workflow_lint.py"'
+      - name: Check runs-on in the fork's workflows with the trusted guard
+        working-directory: candidate
+        run: |
+          test -f "$GITHUB_WORKSPACE/trusted/.github/scripts/workflow_lint.py" || { echo "base branch has no guard to judge this fork with"; exit 1; }
+          "$RUNNER_TEMP/guard-venv/bin/python" "$GITHUB_WORKSPACE/trusted/.github/scripts/workflow_lint.py"

@@ -26,7 +26,7 @@ import sys
 import yaml
 
 HOSTED = re.compile(r"^(?:ubuntu|windows|macos)-[a-z0-9][a-z0-9.\-]*$", re.I)
-EXEMPT = re.compile(r"#\s*hosted-ok:\s*\S")
+EXEMPT = re.compile(r"#\s*hosted-ok:")
 PLACEHOLDER = re.compile(r"^<[^>]*>$")
 ESTIMATE_SPLIT = re.compile(r";\s*(?=est-min-month\s*:)", re.I)
 ESTIMATE_FIELD = re.compile(r"^est-min-month\s*:\s*\d+$", re.I)

@@ -244,6 +244,58 @@ class WorkflowFileTests(unittest.TestCase):
         self.assertFalse(allowed("pull_request", "fork/r"))
         self.assertEqual(len(triggers["push"]["branches"]), 1)
 
+    def test_fork_job_routing_and_trusted_guard(self):
+        import yaml
+        path = os.path.join(os.path.dirname(__file__), "..", "workflows", "workflow-lint.yml")
+        with open(path, encoding="utf-8") as handle:
+            doc = yaml.safe_load(handle)
+        fork = doc["jobs"]["hosted-runner-guard-fork"]
+        self.assertEqual(
+            fork["if"],
+            "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
+        )
+        self.assertEqual(fork["runs-on"], "ubuntu-latest")
+        steps = fork["steps"]
+        trusted = [s for s in steps if s.get("with", {}).get("path") == "trusted"]
+        cand = [s for s in steps if s.get("with", {}).get("path") == "candidate"]
+        self.assertEqual(len(trusted), 1)
+        self.assertEqual(len(cand), 1)
+        self.assertEqual(trusted[0]["with"]["ref"], "${{ github.event.pull_request.base.sha }}")
+        self.assertEqual(cand[0]["with"]["ref"], "${{ github.event.pull_request.head.sha }}")
+        # Every guard invocation must come from trusted/, never the candidate tree.
+        for step in steps:
+            run = step.get("run", "")
+            if "workflow_lint.py" in run or "unittest" in run:
+                self.assertIn("trusted/.github/scripts", run)
+                self.assertNotIn("candidate/.github/scripts", run)
+        # Same-repo job never runs fork code: its condition excludes forks.
+        self.assertIn("head.repo.full_name == github.repository", doc["jobs"]["hosted-runner-guard"]["if"])
+
+    def test_workflow_lint_runs_on_is_checked_for_its_own_file(self):
+        base = os.path.join(os.path.dirname(__file__), "..", "workflows", "workflow-lint.yml")
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("wl", os.path.join(os.path.dirname(__file__), "workflow_lint.py"))
+        wl = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(wl)
+        with open(base, encoding="utf-8") as handle:
+            allowed, missing, bad = wl.check_text("workflow-lint.yml", handle.read())
+        self.assertEqual((missing, bad), ([], []))
+        self.assertEqual(len(allowed), 1)
+
+
+class BareMarkerTests(unittest.TestCase):
+    def test_bare_and_blank_markers_are_invalid_not_inherited(self):
+        for marker in ("# hosted-ok:", "# hosted-ok:   ", "#hosted-ok:"):
+            for position in ("same-line", "above"):
+                if position == "same-line":
+                    text = f"jobs:\n  x:\n    # hosted-ok: valid; est-min-month: 5\n    runs-on: ubuntu-latest  {marker}\n"
+                else:
+                    text = f"jobs:\n  x:\n    {marker}\n    runs-on: ubuntu-latest\n"
+                allowed, missing, bad = run(text)
+                self.assertEqual(allowed, [], (marker, position))
+                self.assertEqual(len(bad), 1, (marker, position))
+                self.assertIn("empty or still", bad[0])
+
 
 class Round5Tests(unittest.TestCase):
     def _cli(self, workflow):
